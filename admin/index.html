@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#0E5A3A">
+  <title>Admin · Khidmatul Quran</title>
+  <link rel="icon" type="image/png" href="../favicon.png">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root { --green: #0E5A3A; --deep: #0A4129; --gold: #C9A227; --goldL: #E6C55A; --cream: #FAF6EC; --line: #e3dccb; --muted: #6b6455; --red: #b3261e; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--cream); color: #1d1b16; font: 16px/1.45 -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; }
+    header { background: var(--green); color: #fff; padding: 14px 18px; display: flex; align-items: center; gap: 12px; border-bottom: 3px solid var(--gold); }
+    header img { width: 42px; height: 42px; border-radius: 50%; background: var(--cream); }
+    header h1 { font-size: 19px; margin: 0; flex: 1; }
+    header button { background: transparent; color: var(--goldL); border: 1px solid var(--goldL); }
+    main { max-width: 640px; margin: 0 auto; padding: 18px 16px 60px; }
+    .card { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 18px; margin-bottom: 18px; }
+    h2 { font-size: 18px; margin: 0 0 12px; color: var(--deep); }
+    label { display: block; font-weight: 600; font-size: 14px; margin: 12px 0 4px; }
+    input, select, textarea { width: 100%; padding: 11px 12px; border: 1px solid #cfc6b0; border-radius: 10px; font: inherit; background: #fff; }
+    textarea { min-height: 90px; resize: vertical; }
+    button { font: inherit; font-weight: 700; border: 0; border-radius: 10px; padding: 11px 16px; cursor: pointer; }
+    .primary { background: var(--green); color: #fff; width: 100%; margin-top: 16px; }
+    .secondary { background: transparent; color: var(--green); border: 1px solid var(--green); width: 100%; margin-top: 10px; }
+    button:disabled { opacity: .6; cursor: wait; }
+    .msg { margin-top: 12px; padding: 10px 12px; border-radius: 10px; font-size: 14px; display: none; }
+    .msg.ok { display: block; background: #e5f2ea; color: var(--deep); }
+    .msg.err { display: block; background: #fbe9e7; color: var(--red); }
+    .hint { color: var(--muted); font-size: 13px; margin-top: 4px; }
+    .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+    .tabs button { padding: 7px 12px; background: #efe9da; color: var(--deep); font-size: 14px; }
+    .tabs button.on { background: var(--green); color: #fff; }
+    .item { display: flex; gap: 12px; align-items: flex-start; padding: 12px 0; border-top: 1px solid var(--line); }
+    .item:first-child { border-top: 0; }
+    .badge { font-size: 12px; font-weight: 700; color: var(--deep); background: #f3e7bd; border-radius: 99px; padding: 2px 9px; white-space: nowrap; }
+    .item .t { font-weight: 700; }
+    .item .b { color: var(--muted); font-size: 14px; white-space: pre-wrap; }
+    .item a { color: var(--green); font-size: 14px; }
+    .del { background: transparent; color: var(--red); border: 1px solid #e6b8b3; padding: 6px 10px; font-size: 13px; margin-left: auto; }
+    .hidden { display: none !important; }
+    progress { width: 100%; margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <header>
+    <img src="../icons/Icon-192.png" alt="">
+    <h1>Admin Khidmatul Quran</h1>
+    <button id="logout" class="hidden">Se déconnecter</button>
+  </header>
+  <main>
+    <!-- Connexion -->
+    <section id="login" class="card hidden">
+      <h2>Connexion</h2>
+      <form id="loginForm">
+        <label for="email">Adresse e-mail</label>
+        <input id="email" type="email" autocomplete="username" required>
+        <label for="password">Mot de passe</label>
+        <input id="password" type="password" autocomplete="current-password" minlength="8" required>
+        <div class="hint">8 caractères minimum.</div>
+        <button class="primary" type="submit">Se connecter</button>
+        <button class="secondary" type="button" id="signup">Première fois : créer mon compte admin</button>
+      </form>
+      <div id="loginMsg" class="msg"></div>
+    </section>
+
+    <!-- Ajout -->
+    <section id="app" class="hidden">
+      <div class="card">
+        <h2>Ajouter dans l'appli</h2>
+        <form id="addForm">
+          <label for="kind">Type</label>
+          <select id="kind">
+            <option value="annonce">Annonce (message)</option>
+            <option value="khassida">Khassida ou livre (PDF)</option>
+            <option value="audio">Audio (MP3, M4A…)</option>
+            <option value="evenement">Événement (date)</option>
+          </select>
+          <label for="title">Titre</label>
+          <input id="title" maxlength="200" required>
+          <label for="body">Texte <span class="hint">(facultatif)</span></label>
+          <textarea id="body"></textarea>
+          <div id="dateRow" class="hidden">
+            <label for="date">Date de l'événement</label>
+            <input id="date" type="date">
+          </div>
+          <div id="fileRow" class="hidden">
+            <label for="file">Fichier</label>
+            <input id="file" type="file">
+            <div class="hint">50 Mo maximum.</div>
+          </div>
+          <progress id="progress" class="hidden"></progress>
+          <button class="primary" type="submit" id="addBtn">Publier</button>
+        </form>
+        <div id="addMsg" class="msg"></div>
+      </div>
+
+      <div class="card">
+        <h2>Déjà publié</h2>
+        <div class="tabs" id="filters"></div>
+        <div id="list"></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const SUPABASE_URL = 'https://uadwsypmaezzqwcovjwq.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_KvD8Be_hnXoZK0h-FhsAqw_S517Wb1j';
+    const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    const $ = (id) => document.getElementById(id);
+    const KINDS = { annonce: 'Annonce', khassida: 'Khassida PDF', audio: 'Audio', evenement: 'Événement' };
+    const ACCEPT = { khassida: 'application/pdf,.pdf', audio: 'audio/*,.mp3,.m4a,.aac,.wav,.ogg' };
+    let filter = 'tout';
+    let items = [];
+
+    function show(el, text, ok) { el.textContent = text; el.className = 'msg ' + (ok ? 'ok' : 'err'); }
+    function hide(el) { el.className = 'msg'; }
+    function frError(e) {
+      const m = (e && e.message) || String(e);
+      if (/Invalid login/i.test(m)) return 'E-mail ou mot de passe incorrect.';
+      if (/already registered/i.test(m)) return 'Ce compte existe déjà. Utilisez « Se connecter ».';
+      if (/row-level security|violates/i.test(m)) return "Ce compte n'a pas les droits d'administrateur.";
+      if (/Password should/i.test(m)) return 'Le mot de passe est trop court (8 caractères minimum).';
+      if (/exceeded the maximum|too large|Payload/i.test(m)) return 'Le fichier est trop lourd (50 Mo maximum).';
+      if (/mime type/i.test(m)) return "Ce type de fichier n'est pas accepté.";
+      return 'Erreur : ' + m;
+    }
+
+    async function render() {
+      const { data: { session } } = await db.auth.getSession();
+      $('login').classList.toggle('hidden', !!session);
+      $('app').classList.toggle('hidden', !session);
+      $('logout').classList.toggle('hidden', !session);
+      if (session) {
+        const { data } = await db.from('admins').select('user_id').eq('user_id', session.user.id);
+        if (!data || !data.length) show($('addMsg'), "Ce compte n'a pas les droits d'administrateur. Seul le premier compte créé est admin.", false);
+        load();
+      }
+    }
+
+    $('loginForm').addEventListener('submit', async (ev) => {
+      ev.preventDefault(); hide($('loginMsg'));
+      const { error } = await db.auth.signInWithPassword({ email: $('email').value.trim(), password: $('password').value });
+      if (error) return show($('loginMsg'), frError(error), false);
+      render();
+    });
+
+    $('signup').addEventListener('click', async () => {
+      hide($('loginMsg'));
+      if (!$('loginForm').reportValidity()) return;
+      const { data, error } = await db.auth.signUp({ email: $('email').value.trim(), password: $('password').value });
+      if (error) return show($('loginMsg'), frError(error), false);
+      if (!data.session) {
+        const r = await db.auth.signInWithPassword({ email: $('email').value.trim(), password: $('password').value });
+        if (r.error) return show($('loginMsg'), 'Compte créé. Ouvrez le lien reçu par e-mail, puis connectez-vous.', true);
+      }
+      render();
+    });
+
+    $('logout').addEventListener('click', async () => { await db.auth.signOut(); render(); });
+
+    function updateForm() {
+      const k = $('kind').value;
+      $('dateRow').classList.toggle('hidden', k !== 'evenement');
+      $('date').required = k === 'evenement';
+      $('fileRow').classList.toggle('hidden', !ACCEPT[k]);
+      $('file').required = !!ACCEPT[k];
+      $('file').accept = ACCEPT[k] || '';
+    }
+    $('kind').addEventListener('change', updateForm);
+    updateForm();
+
+    function safeName(n) {
+      return n.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-zA-Z0-9._-]+/g, '-').slice(-80);
+    }
+
+    $('addForm').addEventListener('submit', async (ev) => {
+      ev.preventDefault(); hide($('addMsg'));
+      const k = $('kind').value;
+      const row = { kind: k, title: $('title').value.trim(), body: $('body').value.trim() || null };
+      if (k === 'evenement') row.event_date = $('date').value;
+      $('addBtn').disabled = true; $('progress').classList.remove('hidden');
+      try {
+        if (ACCEPT[k]) {
+          const f = $('file').files[0];
+          if (!f) throw new Error('Choisissez un fichier.');
+          if (f.size > 50 * 1024 * 1024) throw new Error('Le fichier est trop lourd (50 Mo maximum).');
+          const path = `${k}/${Date.now()}-${safeName(f.name)}`;
+          const up = await db.storage.from('media').upload(path, f, { contentType: f.type || undefined });
+          if (up.error) throw up.error;
+          row.url = db.storage.from('media').getPublicUrl(path).data.publicUrl;
+        }
+        const { error } = await db.from('contents').insert(row);
+        if (error) throw error;
+        $('addForm').reset(); updateForm();
+        show($('addMsg'), 'Publié ! Les utilisateurs le voient maintenant dans l\'appli, rubrique « Nouveautés ».', true);
+        load();
+      } catch (e) {
+        show($('addMsg'), frError(e), false);
+      } finally {
+        $('addBtn').disabled = false; $('progress').classList.add('hidden');
+      }
+    });
+
+    async function load() {
+      const { data, error } = await db.from('contents').select('*').order('created_at', { ascending: false });
+      if (error) return show($('addMsg'), frError(error), false);
+      items = data || [];
+      drawList();
+    }
+
+    function drawList() {
+      const f = $('filters'); f.innerHTML = '';
+      for (const k of ['tout', ...Object.keys(KINDS)]) {
+        const b = document.createElement('button');
+        b.type = 'button'; b.textContent = k === 'tout' ? 'Tout' : KINDS[k];
+        b.className = k === filter ? 'on' : '';
+        b.onclick = () => { filter = k; drawList(); };
+        f.appendChild(b);
+      }
+      const list = $('list'); list.innerHTML = '';
+      const shown = items.filter((i) => filter === 'tout' || i.kind === filter);
+      if (!shown.length) { list.innerHTML = '<div class="hint">Rien pour l\'instant.</div>'; return; }
+      for (const i of shown) {
+        const d = document.createElement('div'); d.className = 'item';
+        const info = document.createElement('div'); info.style.flex = '1';
+        const badge = document.createElement('span'); badge.className = 'badge'; badge.textContent = KINDS[i.kind];
+        const t = document.createElement('div'); t.className = 't'; t.textContent = i.title;
+        info.append(badge, t);
+        if (i.event_date) { const e = document.createElement('div'); e.className = 'b'; e.textContent = 'Le ' + new Date(i.event_date + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }); info.append(e); }
+        if (i.body) { const b = document.createElement('div'); b.className = 'b'; b.textContent = i.body; info.append(b); }
+        if (i.url) { const a = document.createElement('a'); a.href = i.url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Ouvrir le fichier'; info.append(a); }
+        const del = document.createElement('button'); del.className = 'del'; del.textContent = 'Supprimer';
+        del.onclick = async () => {
+          if (!confirm(`Supprimer « ${i.title} » de l'appli ?`)) return;
+          const { error } = await db.from('contents').delete().eq('id', i.id);
+          if (error) return show($('addMsg'), frError(error), false);
+          if (i.url) {
+            const p = i.url.split('/object/public/media/')[1];
+            if (p) await db.storage.from('media').remove([decodeURIComponent(p)]);
+          }
+          load();
+        };
+        d.append(info, del);
+        list.appendChild(d);
+      }
+    }
+
+    render();
+  </script>
+</body>
+</html>
